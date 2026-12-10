@@ -1,0 +1,64 @@
+import json
+import os
+
+from PyQt5.QtCore import QTime
+from PyQt5.QtGui import QColor
+
+# ไฟล์เก็บสถิติ วางไว้โฟลเดอร์เดียวกับไฟล์โปรแกรม
+RECORD_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "best_time.json")
+
+TICK_MS = 10  # QTimer เดินทุก 10 ms
+
+LIGHT_STYLE = """
+QWidget { background: #f5f5f5; color: #202020; font-size: 13px; }
+QPushButton { background: #ffffff; border: 1px solid #bbbbbb; border-radius: 6px; padding: 6px 10px; }
+QPushButton:hover { background: #e8e8e8; }
+QPushButton:disabled { color: #aaaaaa; }
+QListWidget, QTimeEdit { background: #ffffff; border: 1px solid #cccccc; border-radius: 4px; }
+"""
+
+DARK_STYLE = """
+QWidget { background: #1e1e1e; color: #e6e6e6; font-size: 13px; }
+QPushButton { background: #2d2d2d; border: 1px solid #555555; border-radius: 6px; padding: 6px 10px; }
+QPushButton:hover { background: #3a3a3a; }
+QPushButton:disabled { color: #666666; }
+QListWidget, QTimeEdit { background: #252525; border: 1px solid #444444; border-radius: 4px; }
+"""
+
+FASTEST_COLOR = QColor("#2ecc71")  # เขียว
+SLOWEST_COLOR = QColor("#e74c3c")  # แดง
+
+
+def format_ms(ms: int) -> str:
+    """แปลงมิลลิวินาทีเป็น 00:00:03.88 (ชั่วโมง:นาที:วินาที.เซนติวินาที) ด้วยเลขอารบิกเสมอ"""
+    ms = max(0, ms)
+    h, rem = divmod(ms, 3_600_000)
+    m, rem = divmod(rem, 60_000)
+    s, rem = divmod(rem, 1000)
+    return f"{h:02d}:{m:02d}:{s:02d}.{rem // 10:02d}"
+
+
+def qtime_to_ms(t: QTime) -> int:
+    return QTime(0, 0, 0).msecsTo(t)
+
+
+def format_time(t: QTime) -> str:
+    return format_ms(qtime_to_ms(t))
+
+
+def load_record() -> int:
+    """อ่านสถิติเวลาที่นานที่สุดจากไฟล์ (ถ้าไม่มีไฟล์ คืนค่า 0)"""
+    try:
+        with open(RECORD_FILE, "r", encoding="utf-8") as f:
+            return int(json.load(f).get("best_ms", 0))
+    except (OSError, ValueError, AttributeError):
+        return 0
+
+
+def save_record(best_ms: int) -> None:
+    """เขียนสถิติใหม่ลงไฟล์"""
+    try:
+        with open(RECORD_FILE, "w", encoding="utf-8") as f:
+            json.dump({"best_ms": best_ms, "best_time": format_ms(best_ms)}, f, indent=2)
+    except OSError as e:
+        print("บันทึกสถิติไม่สำเร็จ:", e)
